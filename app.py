@@ -116,12 +116,37 @@ if uploaded_file:
             if d_m < 0.100:
                 st.warning("⚠️ **Nota técnica:** El diámetro ingresado es menor a 100 mm.")
 
-            # CÁLCULOS HIDRÁULICOS
+            # CÁLCULOS HIDRÁULICOS Y FILTRADO GENERAL BASADO EN DISTANCIA FÍSICA
             parametro_sistema_sq = (q_m3s**2) / (g * (d_m**5)) if d_m > 0 else 0
             
-            picos_idx, _ = find_peaks(df[col_z], prominence=d_m)
+            prominencia_minima = max(d_m * 2.0, 0.3)
+            picos_idx, _ = find_peaks(df[col_z], prominence=prominencia_minima)
+            
             df['es_cresta'] = False
-            df.loc[picos_idx, 'es_cresta'] = True
+            crestas_validas = []
+            ventana_fisica_m = 10.0 
+            
+            for idx in picos_idx:
+                x_peak = df.loc[idx, col_x]
+                z_peak = df.loc[idx, col_z]
+                
+                df_antes = df[(df[col_x] >= x_peak - ventana_fisica_m) & (df[col_x] < x_peak)]
+                df_despues = df[(df[col_x] > x_peak) & (df[col_x] <= x_peak + ventana_fisica_m)]
+                
+                if not df_antes.empty and not df_despues.empty:
+                    z_antes_prom = df_antes[col_z].mean()
+                    z_despues_prom = df_despues[col_z].mean()
+                    
+                    subida_neta = z_peak - z_antes_prom
+                    bajada_neta = z_peak - z_despues_prom
+                    desnivel_minimo = max(d_m * 0.8, 0.25)
+                    
+                    if subida_neta > desnivel_minimo and bajada_neta > desnivel_minimo:
+                        crestas_validas.append(idx)
+                else:
+                    crestas_validas.append(idx)
+            
+            df.loc[crestas_validas, 'es_cresta'] = True
             
             df['dx'] = df[col_x].diff()
             df['dz'] = df[col_z].diff()
@@ -192,7 +217,6 @@ if uploaded_file:
                 total_crestas = len(crestas)
                 total_intermedias = len(valvulas_activas)
                 
-                # Variables dinámicas para el texto
                 if total_intermedias > 0:
                     cadenamientos_criticos = ", ".join([f"{row[col_x]:.1f}" for _, row in valvulas_activas.iterrows()])
                     hohai_status = f"Se identificaron {total_intermedias} punto(s) crítico(s) que superan el umbral de descompresión de {UMBRAL_DELTA_H_CRITICO} m."
