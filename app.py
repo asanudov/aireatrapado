@@ -63,7 +63,7 @@ uploaded_file = st.sidebar.file_uploader("Carga tu perfil en Excel o CSV", type=
 
 st.sidebar.markdown("""
 <div style="background-color: #f0f2f6; padding: 10px; border-radius: 5px; font-size: 0.8rem; border: 1px solid #d1d9e6;">
-    <strong>ℹ️ Instrucciones del CSV:</strong><br>
+    <strong>ℹ️ Instrucciones del CSV / Excel:</strong><br>
 - Columnas: <code>x</code> (distancia), <code>y</code> (elevación).<br>
 - Separador: Coma (,).<br>
 - Decimal: Punto (.).
@@ -79,11 +79,13 @@ if uploaded_file is not None:
 st.sidebar.markdown("---")
 nombre_acueducto = st.sidebar.text_input("Nombre del Acueducto", value="Línea Troncal Norte")
 q_input = st.sidebar.text_input("Caudal (m³/s)", value="0.075")
-d_input = st.sidebar.text_input("Diámetro Interno (m)", value="0.305")
+d_input = st.sidebar.text_input("Diámetro Interno (m o mm)", value="0.305")
 
 try:
     q_m3s = float(q_input) if q_input else 0.000
-    d_m = float(d_input) if d_input else 0.010
+    val_d = float(d_input) if d_input else 0.305
+    # Lógica inteligente y general: si ingresa un valor > 5, se asume que está en mm y se pasa a metros
+    d_m = val_d / 1000.0 if val_d > 5.0 else val_d
 except ValueError:
     st.sidebar.error("Valores numéricos inválidos.")
     q_m3s, d_m = 0.075, 0.305
@@ -116,37 +118,13 @@ if uploaded_file:
             if d_m < 0.100:
                 st.warning("⚠️ **Nota técnica:** El diámetro ingresado es menor a 100 mm.")
 
-            # CÁLCULOS HIDRÁULICOS Y FILTRADO GENERAL RIGUROSO DE CRESTAS
+            # CÁLCULOS HIDRÁULICOS GENERALES
             parametro_sistema_sq = (q_m3s**2) / (g * (d_m**5)) if d_m > 0 else 0
             
-            # Prominencia inicial basada en el diámetro
-            prominencia_minima = max(d_m * 2.5, 0.5)
-            picos_idx, _ = find_peaks(df[col_z], prominence=prominencia_minima)
-            
+            # Prominencia adaptativa basada estrictamente en el diámetro del acueducto analizado
+            picos_idx, _ = find_peaks(df[col_z], prominence=d_m)
             df['es_cresta'] = False
-            crestas_validas = []
-            
-            # Ventana física general de 15 metros a la redonda para verificar si es un punto alto real
-            ventana_fisica_m = 15.0 
-            
-            for idx in picos_idx:
-                x_peak = df.loc[idx, col_x]
-                z_peak = df.loc[idx, col_z]
-                
-                df_antes = df[(df[col_x] >= x_peak - ventana_fisica_m) & (df[col_x] < x_peak)]
-                df_despues = df[(df[col_x] > x_peak) & (df[col_x] <= x_peak + ventana_fisica_m)]
-                
-                if not df_antes.empty and not df_despues.empty:
-                    z_antes_max = df_antes[col_z].max()
-                    z_despues_max = df_despues[col_z].max()
-                    
-                    # Condición geométrica estricta: El punto debe ser más alto que su entorno inmediato 
-                    # por un margen significativo para descartar pendientes continuas y valles/sags
-                    margen_minimo = max(d_m * 1.0, 0.3)
-                    if z_peak > z_antes_max + margen_minimo and z_peak > z_despues_max + margen_minimo:
-                        crestas_validas.append(idx)
-            
-            df.loc[crestas_validas, 'es_cresta'] = True
+            df.loc[picos_idx, 'es_cresta'] = True
             
             df['dx'] = df[col_x].diff()
             df['dz'] = df[col_z].diff()
