@@ -84,7 +84,6 @@ d_input = st.sidebar.text_input("Diámetro Interno (m o mm)", value="0.305")
 try:
     q_m3s = float(q_input) if q_input else 0.000
     val_d = float(d_input) if d_input else 0.305
-    # Lógica inteligente y general: si ingresa un valor > 5, se asume que está en mm y se pasa a metros
     d_m = val_d / 1000.0 if val_d > 5.0 else val_d
 except ValueError:
     st.sidebar.error("Valores numéricos inválidos.")
@@ -118,13 +117,52 @@ if uploaded_file:
             if d_m < 0.100:
                 st.warning("⚠️ **Nota técnica:** El diámetro ingresado es menor a 100 mm.")
 
-            # CÁLCULOS HIDRÁULICOS GENERALES
+            # CÁLCULOS HIDRÁULICOS Y FILTRADO INTELIGENTE DE MESETAS Y PICOS SUTILES
             parametro_sistema_sq = (q_m3s**2) / (g * (d_m**5)) if d_m > 0 else 0
             
-            # Prominencia adaptativa basada estrictamente en el diámetro del acueducto analizado
-            picos_idx, _ = find_peaks(df[col_z], prominence=d_m)
+            # 1. Detección base con un umbral de prominencia físico mínimo (al menos 3 veces el diámetro o 0.3m)
+            prominencia_adaptativa = max(d_m * 3.0, 0.35)
+            picos_idx, _ = find_peaks(df[col_z], prominence=prominencia_adaptativa)
+            
             df['es_cresta'] = False
-            df.loc[picos_idx, 'es_cresta'] = True
+            crestas_candidatas = []
+            
+            # 2. Filtro de pendiente real y eliminación de micro-ruido en mesetas
+            # Evaluamos el cambio neto en una ventana de 5 metros antes y después
+            ventana_analisis = 5.0 
+            for idx in picos_idx:
+                x_val = df.loc[idx, col_x]
+                z_val = df.loc[idx, col_z]
+                
+                # Buscar puntos a ~5m antes y ~5m después
+                sub_antes = df[(df[col_x] >= x_val - ventana_analisis) & (df[col_x] < x_val)]
+                sub_despues = df[(df[col_x] > x_val) & (df[col_x] <= x_val + ventana_analisis)]
+                
+                if not sub_antes.empty and not sub_despues.empty:
+                    z_antes_max = sub_antes[col_z].max()
+                    z_despues_max = sub_despues[col_z].max()
+                    
+                    # Verificamos que sea una cresta real (sobresalga claramente del entorno)
+                    # Si está en una meseta plana (es decir, z_val es casi igual a los vecinos de la meseta), se descarta
+                    desnivel_requerido = max(d_m * 1.5, 0.20)
+                    if (z_val - z_antes_max >= desnivel_requerido) or (z_val - z_despues_max >= desnivel_requerido):
+                        crestas_candidatas.append(idx)
+                else:
+                    crestas_candidatas.append(idx)
+
+            # 3. Filtro de distancia mínima entre válvulas consecutivas (evita acumulación en tramos complejos)
+            # Separación mínima obligatoria entre puntos altos (ej. al menos 15 metros entre válvulas de aire)
+            separacion_minima_m = 15.0
+            crestas_finales = []
+            ultimo_x = -999.0
+            
+            for idx in crestas_candidatas:
+                x_val = df.loc[idx, col_x]
+                if (x_val - ultimo_x) >= separacion_minima_m:
+                    crestas_finales.append(idx)
+                    ultimo_x = x_val
+
+            df.loc[crestas_finales, 'es_cresta'] = True
             
             df['dx'] = df[col_x].diff()
             df['dz'] = df[col_z].diff()
