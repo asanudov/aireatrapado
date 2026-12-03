@@ -64,9 +64,9 @@ uploaded_file = st.sidebar.file_uploader("Carga tu perfil en Excel o CSV", type=
 st.sidebar.markdown("""
 <div style="background-color: #f0f2f6; padding: 10px; border-radius: 5px; font-size: 0.8rem; border: 1px solid #d1d9e6;">
     <strong>ℹ️ Instrucciones del CSV:</strong><br>
-    - Columnas: <code>x</code> (distancia), <code>y</code> (elevación).<br>
-    - Separador: Coma (,).<br>
-    - Decimal: Punto (.).
+- Columnas: <code>x</code> (distancia), <code>y</code> (elevación).<br>
+- Separador: Coma (,).<br>
+- Decimal: Punto (.).
 </div>
 """, unsafe_allow_html=True)
 
@@ -220,7 +220,7 @@ if uploaded_file:
                 if st.button("📄 Generar y Descargar Reporte PDF Institucional", use_container_width=True):
                     with st.spinner("Compilando reporte vectorial..."):
                         fig.update_layout(height=400, width=800)
-                        fig.write_image("temp_perfil.png", engine="kaleido")
+                        fig.write_image("temp_perfil.png")
                         
                         pdf = ReportePDF(orientation='P', unit='mm', format='A4')
                         pdf.set_margins(12, 12, 12)
@@ -328,9 +328,9 @@ else:
 st.markdown("""
 <div class="discreet-note">
     <strong>Fuentes técnicas e institucionales de referencia:</strong><br>
-    • Instituto de Ingeniería, UNAM. <em>Manual de análisis de la problemática del aire atrapado en acueductos, para mejorar su eficiencia.</em> Serie Manuales, México.<br>
-    • Wang, Y., Zhang, J., et al. (2023). <em>Air valve arrangement criteria for preventing secondary pipe bursts in long-distance gravitational water supply systems.</em> AQUA - Water Infrastructure, Ecosystems and Society, Vol 72 No 8, 1566. IWA Publishing.<br>
-    • Kalinske, A. A., & Bliss, P. H. (1943). <em>Removal of air from pipe lines by flowing water.</em> Civil Engineering, 13(10).<br>
-    • Zukoski, E. E. (1966). <em>Influence of viscosity, surface tension and inclination on motion of long bubbles in closed tubes.</em> Journal of Fluid Mechanics.
+- Instituto de Ingeniería, UNAM. <em>Manual de análisis de la problemática del aire atrapado en acueductos, para mejorar su eficiencia.</em> Serie Manuales, México.<br>
+- Wang, Y., Zhang, J., et al. (2023). <em>Air valve arrangement criteria for preventing secondary pipe bursts in long-distance gravitational water supply systems.</em> AQUA - Water Infrastructure, Ecosystems and Society, Vol 72 No 8, 1566. IWA Publishing.<br>
+- Kalinske, A. A., & Bliss, P. H. (1943). <em>Removal of air from pipe lines by flowing water.</em> Civil Engineering, 13(10).<br>
+- Zukoski, E. E. (1966). <em>Influence of viscosity, surface tension and inclination on motion of long bubbles in closed tubes.</em> Journal of Fluid Mechanics.
 </div>
 """, unsafe_allow_html=True)
